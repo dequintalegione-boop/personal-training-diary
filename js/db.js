@@ -1,7 +1,8 @@
 /* IndexedDB persistence layer. User data never leaves this device. */
 (function () {
   'use strict';
-  const DB_NAME = 'personal-training-diary';
+  const demoMode = new URLSearchParams(location.search).get('demo') === '1';
+  const DB_NAME = demoMode ? 'personal-training-diary-demo' : 'personal-training-diary';
   const DB_VERSION = 1;
   const STORE = 'documents';
   let dbPromise;
@@ -45,7 +46,7 @@
     });
     return dbPromise;
   }
-  async function load() {
+  async function load(empty = defaults()) {
     try {
       const db = await openDB();
       const value = await new Promise((resolve, reject) => {
@@ -54,11 +55,13 @@
         req.onsuccess = () => resolve(req.result ? req.result.value : null);
         req.onerror = () => reject(req.error);
       });
-      return mergeDefaults(value);
+      return value == null ? empty : mergeDefaults(value);
     } catch (error) {
       console.warn('IndexedDB недоступна, используется локальный резерв:', error);
-      try { return mergeDefaults(JSON.parse(localStorage.getItem(DB_NAME) || 'null')); }
-      catch (_) { return defaults(); }
+      try {
+        const value = JSON.parse(localStorage.getItem(DB_NAME) || 'null');
+        return value == null ? empty : mergeDefaults(value);
+      } catch (_) { return empty; }
     }
   }
   async function save(state) {
@@ -103,5 +106,5 @@
     } catch (_) {}
     try { localStorage.removeItem(DB_NAME); } catch (_) {}
   }
-  window.TrainingDB = { defaults, load, save, requestPersistence, estimate, clear };
+  window.TrainingDB = { demoMode, defaults, load, save, requestPersistence, estimate, clear };
 })();

@@ -21,10 +21,10 @@
     const max=Math.max(1,...arr.map(x=>Number(x.value)||0));
     return `<div class="bar-chart">${arr.map(item=>`<div class="bar-col" title="${U.esc(item.label)}: ${U.fmtNum(item.value)}"><i style="height:${Math.max(3,(Number(item.value)||0)/max*100)}%"></i><small>${U.esc(item.shortLabel||item.label)}</small></div>`).join('')}</div>`;
   }
-  function distribution(items) {
+  function distribution(items, unit) {
     const arr=(items||[]).filter(x=>x.value>0); const max=Math.max(1,...arr.map(x=>x.value));
     if(!arr.length) return `<div class="empty-state"><div class="empty-icon">${U.icon('target')}</div><h3>Распределение появится позже</h3><p>Записывайте рабочие подходы, чтобы увидеть нагрузку по группам мышц.</p></div>`;
-    return `<div class="stack">${arr.map(x=>`<div><div class="row between"><span class="list-title">${U.esc(x.label)}</span><span class="small muted">${x.value} подх.</span></div><div class="progress-track" style="margin-top:6px"><div class="progress-fill" style="width:${x.value/max*100}%"></div></div></div>`).join('')}</div>`;
+    return `<div class="stack">${arr.map(x=>`<div><div class="row between"><span class="list-title">${U.esc(x.label)}</span><span class="small muted">${U.fmtNum(x.value)} ${U.esc(unit)}</span></div><div class="progress-track" style="margin-top:6px"><div class="progress-fill" style="width:${x.value/max*100}%"></div></div></div>`).join('')}</div>`;
   }
   function heatmap(workouts, year=new Date().getFullYear()) {
     const counts={}; (workouts||[]).forEach(w=>{counts[w.date]=(counts[w.date]||0)+1;});

@@ -4,6 +4,7 @@
   let state, tab='home', exerciseMode='library', monthCursor=new Date(), historyDate='', historySearch='', exerciseSearch='', exerciseMuscle='all', exerciseEquipment='all';
   let progressPeriod='3m', progressExercise='all', bodyMetric='weight', bodyCompareFrom='', bodyCompareTo='', importState=null, installPrompt=null, renderToken=0, achievementsExpanded=false, expandedProgramDays=new Set(), restAudioContext=null;
   const screen=document.getElementById('screen'), modalRoot=document.getElementById('modal-root');
+  let activityMapOpen = true;
   const muscleNames=['Грудь','Спина','Плечи','Бицепс','Трицепс','Предплечья','Пресс','Квадрицепс','Бицепс бедра','Ягодицы','Икры','Трапеции','Поясница','Шея','Другое'];
   const equipmentNames=['Штанга','Гантели','Блок','Тренажёр','Собственный вес','Другое'];
   const measureNames={weight:'Вес тела',chest:'Грудь',waist:'Талия',hips:'Бёдра',shoulders:'Плечи',neck:'Шея',bicepsLeft:'Бицепс левый',bicepsRight:'Бицепс правый',forearmLeft:'Предплечье левое',forearmRight:'Предплечье правое',thighLeft:'Бедро левое',thighRight:'Бедро правое',calfLeft:'Икра левая',calfRight:'Икра правая'};
@@ -105,8 +106,11 @@
     $$('.tab-item,.sb-item[data-tab]').forEach(b=>b.classList.toggle('is-active',b.dataset.tab===(b.classList.contains('sb-item')?tab:navTab)));
     $$('[data-icon]').forEach(node=>{ node.innerHTML=U.icon(node.dataset.icon,20); });
     const renderers={home:renderHome,workout:renderWorkout,history:renderHistory,exercises:renderExercises,progress:renderProgress,body:renderBody,profile:renderProfile,more:renderMore};
+    const activityMap = $('#activity-map', screen);
+    if (activityMap) activityMapOpen = activityMap.open;
     screen.classList.remove('is-entering');
-    screen.innerHTML=(renderers[tab]||renderHome)();
+    const demoNotice = DB.demoMode ? `<div class="row between inline-notice"><b>Тестовый режим</b><button type="button" class="subtle-link" data-action="exit-demo">Выйти</button></div>` : '';
+    screen.innerHTML=demoNotice+(renderers[tab]||renderHome)();
     if(animate){void screen.offsetWidth;screen.classList.add('is-entering');}
     screen.focus({preventScroll:true});
     updateLiveWorkoutIndicator();
@@ -357,11 +361,14 @@
       <div class="grid-2">${kpi(inRange.length,'Тренировок',`${U.fmtDuration(avgDuration)} в среднем`,'calendar')}${kpi(`${U.fmtNum(totalVolume,0)} кг`,'Рабочий объём',`${workingSets} рабочих подходов`,'trend')}</div>
       <div class="card" style="margin-top:11px"><div class="row between"><div><div class="eyebrow">ДИНАМИКА</div><h2 style="font-size:17px;margin:5px 0 0">${selected?'Рабочий вес':'Объём тренировок'}</h2></div><select class="select" style="width:auto;max-width:48%;min-height:38px;font-size:11px" data-progress-exercise><option value="all">Все упражнения</option>${state.exercises.filter(e=>!e.archived).map(e=>`<option value="${e.id}" ${progressExercise===e.id?'selected':''}>${U.esc(e.name)}</option>`).join('')}</select></div>${Charts.lineChart(points,{aria:selected?'Рабочий вес по датам':'Объём по тренировкам',leftLabel:'Ранее',rightLabel:'Сейчас'})}<div class="small muted" style="margin-top:10px">${selected?'Максимальный вес рабочего подхода, кг.':'Сумма рабочего объёма (вес × повторы) в каждой тренировке, кг.'}</div>${selected?`<div class="divider"></div><h3 style="font-size:14px;margin:0">Расчётный 1ПМ · ${state.settings.oneRm==='brzycki'?'Бжицки':'Эпли'}</h3>${Charts.lineChart(inRange.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(w=>{const e=getExerciseFromWorkout(w,selected.id);const ss=allDoneSets(e);return ss.length?{date:w.date,label:U.fmtDate(w.date,{day:'numeric',month:'short'}),shortLabel:U.fmtDate(w.date,{day:'numeric',month:'short'}),value:U.round(Math.max(...ss.map(s=>getE1RM(Number(s.weight)||0,Number(s.reps)||0))),1)}:null;}).filter(Boolean),{aria:'Расчётный одноповторный максимум'})}`:''}</div>
       <div class="card" style="margin-top:11px"><div class="row between"><h3 style="font-size:15px;margin:0">Объём по неделям</h3><span class="pill blue">кг</span></div>${Charts.bars(weekly)}</div>
-      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Нагрузка по группам мышц</h3>${Charts.distribution(muscleData)}</div>
-      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Объём по упражнениям</h3>${Charts.distribution(exerciseVolumeData.map(x=>({...x,value:Math.round(x.value)})))}</div>
-      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Тип оборудования</h3>${Charts.distribution(equipmentData)}</div>
+      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Нагрузка по группам мышц</h3>${Charts.distribution(muscleData,'подх.')}</div>
+      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Объём по упражнениям</h3>${Charts.distribution(exerciseVolumeData,'кг')}</div>
+      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Тип оборудования</h3>${Charts.distribution(equipmentData,'подх.')}</div>
       <div class="card" style="margin-top:11px"><div class="row between"><h3 style="font-size:15px;margin:0">Личные рекорды</h3><span class="pill">${state.records.length}</span></div>${personalBest.length?personalBest.map(r=>`<div class="list-item"><div class="list-icon" style="color:var(--orange)">${U.icon('trophy',18)}</div><div class="list-main"><div class="list-title">${U.esc(r.exerciseName)}</div><div class="list-meta">${U.esc(r.label)} · ${U.fmtDate(r.date)}</div></div><b class="list-value">${U.fmtNum(r.value)} ${r.type==='reps'?'повт.':'кг'}</b></div>`).join(''):`<div class="body-copy" style="margin-top:12px">Рекорды начнут появляться после записи рабочих подходов и завершения тренировок.</div>`}</div>
-      <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 14px">Карта активности</h3>${Charts.heatmap(activeWorkouts())}</div>
+      <details class="card activity-map" id="activity-map" ${activityMapOpen?'open':''}>
+        <summary>Карта активности ${U.icon('chevron',16)}</summary>
+        ${Charts.heatmap(activeWorkouts())}
+      </details>
       <div class="card" style="margin-top:11px"><h3 style="font-size:15px;margin:0 0 12px">Сводка за период</h3><div class="row between"><span class="small muted">Средняя длительность</span><b>${U.fmtDuration(avgDuration)}</b></div><div class="divider"></div><div class="row between"><span class="small muted">Всего времени в зале</span><b>${U.fmtDuration(inRange.reduce((s,w)=>s+(w.duration||0),0))}</b></div><div class="divider"></div><div class="row between"><span class="small muted">Среднее тренировок в неделю</span><b>${U.fmtNum(inRange.length/Math.max(1,periodWeeks(progressPeriod)),1)}</b></div><div class="divider"></div><div class="row between"><span class="small muted">Самое частое упражнение</span><b style="max-width:55%;text-align:right">${U.esc(mostFrequentExercise(inRange)||'—')}</b></div><div class="divider"></div><div class="row between"><span class="small muted">Сравнение объёма с предыдущим периодом</span><b>${volumeChange===null?'Нет данных':`${volumeChange>=0?'+':''}${volumeChange}%`}</b></div><div class="divider"></div><div class="row between"><span class="small muted">Средний отдых между подходами</span><b>${U.fmtNum(inRange.flatMap(w=>(w.exercises||[]).flatMap(e=>allDoneSets(e).map(s=>s.restSeconds).filter(Boolean))).reduce((s,x,i,a)=>s+x,0)/Math.max(1,inRange.flatMap(w=>(w.exercises||[]).flatMap(e=>allDoneSets(e).map(s=>s.restSeconds).filter(Boolean))).length),0)} сек.</b></div></div>`;
   }
   function periodWeeks(p){return p==='month'?4.3:p==='3m'?13:p==='6m'?26:p==='year'?52:Math.max(1,(Date.now()-new Date(Math.min(...activeWorkouts().map(w=>new Date(w.date).getTime()),Date.now())))/(7*86400000));}
@@ -413,7 +420,11 @@
       ${section('Программа от ИИ-тренера')}
       <div class="card"><div class="row between"><div><b class="list-title">Загрузить готовый план</b><div class="list-meta">JSON-файл с упражнениями, блоками и расписанием</div></div><span class="pill blue">Только добавление</span></div><p class="body-copy">Нейросеть-тренер может подготовить файл по инструкции. Импорт добавит новые упражнения и программы, сопоставит уже известные упражнения и пропустит повторно загруженные версии. Существующие тренировки, замеры и настройки не заменяются.</p><div class="grid-2" style="margin-top:12px"><button class="btn secondary" data-action="show-coach-prompt">${U.icon('clipboard')} Промт для ИИ</button><button class="btn primary" data-action="import-coach-plan">${U.icon('upload')} Загрузить программу тренера</button></div><input id="coach-file" type="file" accept=".json,application/json" class="hidden"></div>
       ${section('О приложении')}
-      <div class="card"><div class="row between"><div><b class="list-title">Тренировки</b><div class="list-meta">Версия 2.0.4 · автономный дневник</div></div><span class="pill blue">PWA</span></div><div class="divider"></div><div class="body-copy">Тренировки, замеры и настройки остаются в браузере на устройстве. На опубликованном сайте можно включить обезличенную статистику посещений GoatCounter: она показывает просмотры разделов и общие сведения об аудитории, но не получает данные дневника. Локальный запуск не отслеживается.</div><div class="divider"></div><button class="btn danger block" data-action="clear-data">${U.icon('trash')} Очистить все данные</button></div>`;
+      <div class="card"><div class="row between"><div><b class="list-title">Тренировки</b><div class="list-meta">Версия 2.0.5 · автономный дневник</div></div><span class="pill blue">PWA</span></div><div class="divider"></div><div class="body-copy">Тренировки, замеры и настройки остаются в браузере на устройстве. На опубликованном сайте можно включить обезличенную статистику посещений GoatCounter: она показывает просмотры разделов и общие сведения об аудитории, но не получает данные дневника. Локальный запуск не отслеживается.</div><div class="divider"></div><button class="btn danger block" data-action="clear-data">${U.icon('trash')} Очистить все данные</button></div>
+      <div class="card demo-settings">
+        <p class="body-copy">${DB.demoMode ? "Изменения сохраняются в тестовом дневнике." : "Шесть месяцев тренировок, замеров и целей в отдельном тестовом дневнике."}</p>
+        ${DB.demoMode ? button("Выйти из тестового режима","exit-demo","secondary block") : button("Загрузить тестовые данные","enter-demo","secondary block","download")}
+      </div>`;
   }
   function showAddExercise(){
     const items=state.exercises.filter(e=>!e.archived);if(!items.length){U.toast('Сначала добавьте упражнение в библиотеку');tab='exercises';render();return;}
@@ -635,6 +646,14 @@ function saveMeasurementForm(){
       case 'edit-program-day':{const p=state.programs.find(x=>x.id===el.dataset.program),d=p?.days.find(x=>x.id===el.dataset.day);if(p&&d)addProgramForm(p,d);break;}
       case 'go-to-workout':tab='workout';render();break;
       case 'toggle-achievements':achievementsExpanded=!achievementsExpanded;render();break;
+      case 'enter-demo':
+      case 'exit-demo': {
+        const url = new URL(location.href);
+        if (action === 'enter-demo') url.searchParams.set('demo', '1');
+        else url.searchParams.delete('demo');
+        location.assign(url.href);
+        break;
+      }
       case 'quick-add':showModal('Быстрое действие','Выберите, что хотите добавить.',`<div class="stack"><button class="btn secondary block" data-action="quick-start">${U.icon('dumbbell')} Начать тренировку</button><button class="btn secondary block" data-action="quick-exercise">${U.icon('plus')} Добавить упражнение</button><button class="btn secondary block" data-action="quick-measure">${U.icon('scale')} Записать замер</button></div>`);break;
       case 'quick-start':closeModal();makeWorkout();break;
       case 'quick-exercise':closeModal();exerciseForm();break;
@@ -718,7 +737,13 @@ function saveMeasurementForm(){
       case 'confirm-import':{if(!importState)return;const mode=$('input[name="import-mode"]:checked',modalRoot)?.value||'merge';try{state=Backup.mergeState(state,importState,mode==='replace');importState=null;save(true);closeModal();render();U.toast('Импорт завершён','success');}catch(e){U.toast(e.message,'error');}break;}
       case 'clear-data':showModal('Очистить все данные?','Первое подтверждение. Резервная копия не создаётся автоматически.',`<div class="inline-notice">Тренировки, упражнения, программы, цели, замеры и настройки будут удалены с этого устройства.</div>`,`<button class="btn secondary" data-action="close-modal">Отмена</button><button class="btn danger" data-action="clear-data-second">Продолжить</button>`);break;
       case 'clear-data-second':showModal('Подтвердите удаление','Последнее подтверждение — восстановить данные можно только из резервной копии.',`<div class="timer-big" style="font-size:36px;color:var(--red)">${U.icon('trash',34)}</div><p class="body-copy" style="text-align:center">Вы уверены, что хотите удалить всё содержимое дневника?</p>`,`<button class="btn secondary" data-action="close-modal">Нет, оставить</button><button class="btn danger" data-action="confirm-clear-data">Да, удалить всё</button>`);break;
-      case 'confirm-clear-data':DB.clear().then(()=>{state=DB.defaults();closeModal();render();U.toast('Все данные удалены');});break;
+      case 'confirm-clear-data': {
+        const empty = DB.defaults();
+        const clear = DB.demoMode ? DB.save(empty) : DB.clear();
+        clear.then(()=>{state=empty;closeModal();render();U.toast('Все данные удалены');})
+          .catch(error=>U.toast(error.message,'error'));
+        break;
+      }
       
       case 'go-history':closeModal();tab='history';render();break;
       case 'timer-add':if(state.activeWorkout?.rest){state.activeWorkout.rest.until+=15000;state.activeWorkout.rest.duration+=15;save(true);render();}break;
@@ -821,7 +846,17 @@ function paintClocks(){
   }
   function handleChartPoint(ev){const point=ev.target.closest('[data-chart-point]');if(!point)return;const wrap=point.closest('[data-chart="line"]'),data=JSON.parse(wrap.dataset.chartData||'[]'),item=data[Number(point.dataset.chartPoint)];if(!item)return;const tip=$('.chart-tooltip',wrap);tip.textContent=`${item.label||item.date}: ${U.fmtNum(item.value)}${progressExercise==='all'?' кг':' кг'}`;tip.classList.remove('hidden');setTimeout(()=>tip.classList.add('hidden'),2400);}
   async function init(){
-    state=await DB.load();if(!state.settings.weeklyTarget)state.settings.weeklyTarget=3;if(typeof state.settings.restSound!=='boolean')state.settings.restSound=true;
+    state = await DB.load(DB.demoMode ? null : undefined);
+    if (!state) {
+      state = window.TrainingDemo.create();
+      recalcRecords();
+      for (const workout of state.workouts) workout.volume = workoutVolume(workout);
+      const completedSets = state.workouts.reduce((total, workout) => total + totalSets(workout), 0);
+      state.xp = 50 * state.workouts.length + 10 * completedSets + 25 * state.records.length;
+      calculateAchievements();
+      await DB.save(state);
+    }
+    if(!state.settings.weeklyTarget)state.settings.weeklyTarget=3;if(typeof state.settings.restSound!=='boolean')state.settings.restSound=true;
     U.setTheme(state.settings.theme);await DB.requestPersistence();
     if(state.activeWorkout?.workout&&!state.activeWorkout.workout.startAt)state.activeWorkout.workout.startAt=new Date().toISOString();
     if('serviceWorker' in navigator&&location.protocol!=='file:') navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(e=>console.warn('Service Worker не зарегистрирован:',e));
